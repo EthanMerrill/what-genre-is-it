@@ -12,7 +12,6 @@
 
 import * as logger from "firebase-functions/logger";
 import {defineSecret} from "firebase-functions/params";
-import request = require("request");
 const {onRequest} = require("firebase-functions/v2/https");
 
 // Start writing functions
@@ -52,15 +51,25 @@ exports.SpotifyAuth = onRequest({cors: true}, (req: any, res: any) => {
       json: true,
     };
 
-    request.post(authOptions, function (error: string, response: {statusCode: number}, body: any) {
-      logger.info("posted authOptions", authOptions, response, body, error, {structuredData: true});
-      if (!error && response.statusCode === 200) {
-        // return the access token in the response
-        res.status(200).send(response);
-      } else {
+    fetch(authOptions.url, {
+      method: "POST",
+      headers: authOptions.headers,
+      body: new URLSearchParams(authOptions.form as Record<string, string>),
+    })
+      .then(async (response) => {
+        const body = await response.json().catch(() => null);
+        logger.info("posted authOptions", authOptions, response.status, body, {structuredData: true});
+        if (response.status === 200) {
+          // return the access token in the response
+          res.status(200).send({statusCode: response.status, body});
+        } else {
+          logger.info("error!!" + response.status, {structuredData: true});
+          res.send("error: " + response.status);
+        }
+      })
+      .catch((error: unknown) => {
         logger.info("error!!" + error, {structuredData: true});
-        res.send(error);
-      }
-    });
+        res.send(String(error));
+      });
   }
 });
